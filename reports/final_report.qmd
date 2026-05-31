@@ -1,0 +1,139 @@
+---
+title: "Breast Cancer Classification using KNN"
+author: "Katherine Chen"
+date: "2026-05-30"
+format:
+  html:
+    toc: true
+    toc-location: left
+execute:
+  echo: false
+  warning: false
+  message: false
+---
+
+## Introduction
+
+In this project, I use the K-Nearest Neighbors (KNN) algorithm to classify tumors as malignant or benign using the Breast Cancer Wisconsin dataset.
+
+I apply data preprocessing, exploratory data analysis (EDA), feature scaling, cross-validation, and hyperparameter tuning (grid search) to build a reproducible machine learning workflow.
+
+## Data Overview
+
+The dataset contains measurements of cell nuclei features extracted from breast mass images, can be found [here](https://archive.ics.uci.edu/dataset/17/breast+cancer+wisconsin+diagnostic).
+
+
+```{r}
+library(tidyverse) 
+library(rsample)
+library(caret)
+library(ggplot2)
+
+cancer <- read.csv(
+  "../data/raw/wdbc.data"
+)
+
+
+colnames(cancer) <- c( "id", "diagnosis",
+                       "radius_mean", "texture_mean", "perimeter_mean", "area_mean",
+                       "smoothness_mean", "compactness_mean", "concavity_mean",
+                       "concave_points_mean", "symmetry_mean", "fractal_dimension_mean",
+                       "radius_se", "texture_se", "perimeter_se", "area_se",
+                       "smoothness_se", "compactness_se", "concavity_se",
+                       "concave_points_se", "symmetry_se", "fractal_dimension_se",
+                       "radius_worst", "texture_worst", "perimeter_worst", "area_worst",
+                       "smoothness_worst", "compactness_worst", "concavity_worst",
+                       "concave_points_worst", "symmetry_worst", "fractal_dimension_worst"
+)
+
+cancer <- cancer %>% select (-id) %>% mutate(diagnosis = as.factor (diagnosis))
+glimpse(cancer)
+set.seed(2026)
+
+```
+
+
+
+```{r}
+table(cancer$diagnosis)
+prop.table(table(cancer$diagnosis))
+ggplot(cancer, aes(diagnosis)) +
+  geom_bar()
+```
+
+## Train Test Split 
+
+``` {r}
+data_split <- cancer %>% initial_split(prop =0.7)
+train <- training (data_split)
+test <- testing(data_split)
+
+train_x <- train %>% select(-diagnosis)
+test_x  <- test %>% select(-diagnosis)
+
+train_y <- train$diagnosis
+test_y  <- test$diagnosis
+
+train_scaled <- scale(train_x)
+
+center <- attr(train_scaled, "scaled:center")
+scale_vals <- attr(train_scaled, "scaled:scale")
+
+```
+
+
+## scale test dataset
+
+``` {r}
+test_scaled<- scale(
+  test_x,
+  center = center,
+  scale = scale_vals
+)
+
+train_scaled <- data.frame(train_scaled)
+test_scaled  <- data.frame(test_scaled)
+
+train_scaled$diagnosis <- train_y
+test_scaled$diagnosis  <- test_y
+
+```
+
+## Cross Validation 
+```{r}
+library(caret)
+trainControl <- trainControl(method="repeatedcv", number=10, repeats=3)
+metric <- "Accuracy"
+
+set.seed(2026)
+grid <- expand.grid(.k=seq(1,20,by=1))
+fit.knn <- train(diagnosis~., data=train_scaled, method="knn", 
+                 metric=metric, tuneGrid=grid, trControl=trainControl)
+
+```
+
+## Use best k to fit knn model
+```{r}
+fit.knn$bestTune
+plot(fit.knn)
+```
+
+
+## predict on test data
+
+```{r}
+pred <- predict(fit.knn, newdata = test_scaled)
+confusionMatrix(pred, test_scaled$diagnosis)
+```
+
+## Final result analysis 
+
+
+
+
+
+
+
+
+
+
